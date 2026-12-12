@@ -1,132 +1,224 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OpenSideLoading</title>
-    <link rel="manifest" href="manifest.json">
-    <style>
-        :root {
-            --bg-color: #0b0b0e;
-            --card-bg: #16161a;
-            --accent-color: #2563eb;
-            --text-color: #ffffff;
-            --sub-text: #a1a1aa;
-        }
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-        }
-        .container { width: 100%; max-width: 400px; }
-        .card { background-color: var(--card-bg); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
-        h2 { font-size: 1.2rem; margin-top: 0; }
-        .input-group { margin-bottom: 12px; }
-        label { display: block; font-size: 0.85rem; color: var(--sub-text); margin-bottom: 4px; }
-        input[type="text"], input[type="file"], input[type="password"] {
-            width: 100%; padding: 10px; background: #22222a; border: 1px solid #333; border-radius: 8px; color: #fff; box-sizing: border-box;
-        }
-        button {
-            width: 100%; padding: 14px; background-color: var(--accent-color); border: none; border-radius: 12px; color: white; font-weight: bold; font-size: 1rem; cursor: pointer; margin-top: 10px;
-        }
-        #result { margin-top: 15px; text-align: center; word-break: break-all; font-size: 0.9rem; }
-    </style>
+  <meta charset="UTF-8">
+  <title>VOLUMESHADER_TEST_BUILD_v1.0</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: monospace; font-size: 12px; color: #ccc; }
+    canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+    #debug-panel {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      background: rgba(0, 0, 0, 0.75);
+      border: 1px solid #444;
+      padding: 8px 10px;
+      z-index: 100;
+      user-select: none;
+    }
+    .row { margin-bottom: 4px; }
+    .row:last-child { margin-bottom: 0; }
+    .val { color: #fff; font-weight: bold; }
+    .low { color: #ff4444; }
+    select {
+      background: #111;
+      color: #fff;
+      border: 1px solid #555;
+      font-family: monospace;
+      font-size: 11px;
+      padding: 2px 4px;
+      margin-top: 4px;
+      width: 100%;
+    }
+    .hint { color: #777; font-size: 11px; margin-top: 6px; }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <h1 style="text-align: center; font-size: 1.5rem;">OpenSideLoading</h1>
-        <div class="card">
-            <h2>IPA Signer</h2>
-            <form id="signForm">
-                <div class="input-group">
-                    <label>IPA 직접 다운로드 링크 (URL)</label>
-                    <input type="text" id="ipaUrlInput" placeholder="https://..." required>
-                </div>
-                <div class="input-group">
-                    <label>P12 인증서 파일</label>
-                    <input type="file" id="p12File" accept=".p12" required>
-                </div>
-                <div class="input-group">
-                    <label>Mobileprovision 프로파일 파일</label>
-                    <input type="file" id="provFile" accept=".mobileprovision" required>
-                </div>
-                <div class="input-group">
-                    <label>P12 암호</label>
-                    <input type="password" id="p12Password" placeholder="비밀번호가 없으면 비워두세요">
-                </div>
-                <button type="submit" id="submitBtn">앱 서명 및 설치 시작</button>
-            </form>
-            <div id="result"></div>
-        </div>
+
+  <div id="debug-panel">
+    <div class="row">BUILD: <span class="val">GLSL_RAYMARCH_DBG_01</span></div>
+    <div class="row">FPS: <span id="fps" class="val">0</span> (<span id="ft" class="val">0.0</span> ms)</div>
+    <div class="row">RES: <span id="res" class="val">0x0</span></div>
+    <div class="row">
+      <select id="tier">
+        <option value="64">LVL 1: LOW_LOAD (64 STEPS / FP16)</option>
+        <option value="128" selected>LVL 2: NOMINAL (128 STEPS / STD)</option>
+        <option value="256">LVL 3: HEAVY_ALU (256 STEPS / HIGH)</option>
+        <option value="512">LVL 4: STRESS_MAX (512 STEPS / OVERLOAD)</option>
+        <option value="1024">LVL 5: CRITICAL (1024 STEPS / TDR_WARN)</option>
+      </select>
     </div>
+    <div class="hint">[LMB] ORBIT | [WHEEL] ZOOM</div>
+  </div>
 
-    <script>
-        // GitHub Pages 환경에 맞춘 manifest.plist 주소 설정
-        const REPO_OWNER = "doskryu-1234";
-        const REPO_NAME = "OpenSideLoading";
-        const PLIST_URL = `https://${REPO_OWNER}.github.io/${REPO_NAME}/manifest.plist`;
+  <canvas id="c"></canvas>
 
-        const fileToBase64 = file => new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onload = () => resolve(reader.result.split(',')[1]);
-            reader.onerror = error => reject(error);
-        });
+  <script id="vs" type="x-shader/x-vertex">
+    attribute vec2 p;
+    void main() { gl_Position = vec4(p, 0.0, 1.0); }
+  </script>
 
-        document.getElementById('signForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const resultDiv = document.getElementById('result');
-            const submitBtn = document.getElementById('submitBtn');
-            
-            submitBtn.disabled = true;
-            resultDiv.innerText = "인증서 데이터 변환 중...";
+  <script id="fs" type="x-shader/x-fragment">
+    precision highp float;
+    uniform vec2 u_res;
+    uniform float u_time;
+    uniform vec2 u_rot;
+    uniform float u_zoom;
+    uniform int u_steps;
 
-            try {
-                const ipaUrl = document.getElementById('ipaUrlInput').value;
-                const p12File = document.getElementById('p12File').files[0];
-                const provFile = document.getElementById('provFile').files[0];
-                const p12Password = document.getElementById('p12Password').value;
+    mat2 rot(float a) {
+      float s = sin(a), c = cos(a);
+      return mat2(c, -s, s, c);
+    }
 
-                const p12Base64 = await fileToBase64(p12File);
-                const provBase64 = await fileToBase64(provFile);
+    float map(vec3 p) {
+      vec3 z = p;
+      float dr = 1.0;
+      float r = 0.0;
+      for (int i = 0; i < 12; i++) {
+        r = length(z);
+        if (r > 2.0) break;
+        float theta = acos(z.z / r) * 8.0;
+        float phi = atan(z.y, z.x) * 8.0;
+        dr = pow(r, 7.0) * 8.0 * dr + 1.0;
+        float zr = pow(r, 8.0);
+        z = zr * vec3(sin(theta) * cos(phi), sin(phi) * sin(theta), cos(theta)) + p;
+      }
+      return 0.5 * log(r) * r / dr;
+    }
 
-                resultDiv.innerText = "서명 작업 요청 중... (약 1~2분 소요)";
+    vec3 calcNormal(vec3 p) {
+      vec2 e = vec2(0.001, 0.0);
+      return normalize(vec3(
+        map(p + e.xyy) - map(p - e.xyy),
+        map(p + e.yxy) - map(p - e.yxy),
+        map(p + e.yyx) - map(p - e.yyx)
+      ));
+    }
 
-                // 브라우저가 직접 깃허브에 쏘지 않고, Vercel 서버(/api/sign)를 안전하게 거쳐서 요청
-                const res = await fetch('/api/sign', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        ipa_url: ipaUrl,
-                        p12_base64: p12Base64,
-                        prov_base64: provBase64,
-                        p12_password: p12Password
-                    })
-                });
+    void main() {
+      vec2 uv = (gl_FragCoord.xy - 0.5 * u_res.xy) / u_res.y;
+      vec3 ro = vec3(0.0, 0.0, -u_zoom);
+      ro.yz *= rot(u_rot.y);
+      ro.xz *= rot(u_rot.x + u_time * 0.2);
 
-                if (!res.ok) throw new Error("서명 요청 실패");
+      vec3 fwd = normalize(-ro);
+      vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), fwd));
+      vec3 up = cross(fwd, right);
+      vec3 rd = normalize(fwd + uv.x * right + uv.y * up);
 
-                // 깃허브 액션이 완료될 시간을 고려해 여유 있게 대기 (약 35초)
-                resultDiv.innerText = "서명 진행 중... 잠시만 기다려주세요.";
-                await new Promise(r => setTimeout(r, 35000));
-                
-                resultDiv.innerText = "서명 완료! 설치 팝업을 호출합니다...";
-                
-                window.location.href = `itms-services://?action=download-manifest&url=${PLIST_URL}`;
+      float t = 0.0;
+      int s = 0;
+      bool hit = false;
 
-            } catch (err) {
-                resultDiv.innerText = "오류 발생: " + err.message;
-            } finally {
-                submitBtn.disabled = false;
-            }
-        });
-    </script>
+      for (int i = 0; i < 1024; i++) {
+        if (i >= u_steps) break;
+        float d = map(ro + rd * t);
+        if (d < 0.0008) { hit = true; break; }
+        t += d;
+        s = i;
+        if (t > 10.0) break;
+      }
+
+      vec3 col = vec3(0.05);
+      if (hit) {
+        vec3 p = ro + rd * t;
+        vec3 n = calcNormal(p);
+        float diff = max(dot(n, normalize(vec3(1.0, 2.0, -1.5))), 0.0);
+        float ao = 1.0 - float(s) / float(u_steps);
+        vec3 base = 0.5 + 0.5 * cos(3.0 + length(p) * 2.5 + vec3(0.0, 0.6, 1.0));
+        col = base * diff * ao + vec3(0.08) * ao;
+      } else {
+        col += vec3(0.1, 0.3, 0.5) * pow(float(s) / float(u_steps), 2.0);
+      }
+
+      gl_FragColor = vec4(pow(col, vec3(0.4545)), 1.0);
+    }
+  </script>
+
+  <script>
+    const canvas = document.getElementById('c');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+
+    function compile(type, src) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    }
+
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, document.getElementById('vs').text));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, document.getElementById('fs').text));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+
+    const locP = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(locP);
+    gl.vertexAttribPointer(locP, 2, gl.FLOAT, false, 0, 0);
+
+    const uRes = gl.getUniformLocation(prog, 'u_res');
+    const uTime = gl.getUniformLocation(prog, 'u_time');
+    const uRot = gl.getUniformLocation(prog, 'u_rot');
+    const uZoom = gl.getUniformLocation(prog, 'u_zoom');
+    const uSteps = gl.getUniformLocation(prog, 'u_steps');
+
+    let rx = 0.5, ry = 0.3, zoom = 2.6, steps = 128, drag = false, lx = 0, ly = 0;
+
+    const elFps = document.getElementById('fps');
+    const elFt = document.getElementById('ft');
+    const elRes = document.getElementById('res');
+
+    document.getElementById('tier').onchange = (e) => steps = parseInt(e.target.value, 10);
+
+    canvas.onmousedown = (e) => { drag = true; lx = e.clientX; ly = e.clientY; };
+    window.onmouseup = () => drag = false;
+    window.onmousemove = (e) => {
+      if (!drag) return;
+      rx += (e.clientX - lx) * 0.005;
+      ry = Math.max(-1.5, Math.min(1.5, ry + (e.clientY - ly) * 0.005));
+      lx = e.clientX; ly = e.clientY;
+    };
+    canvas.onwheel = (e) => zoom = Math.max(1.3, Math.min(5.0, zoom + e.deltaY * 0.001));
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = window.innerWidth * dpr;
+      canvas.height = window.innerHeight * dpr;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      elRes.textContent = canvas.width + 'x' + canvas.height;
+    }
+    window.onresize = resize;
+    resize();
+
+    let frames = 0, lastT = performance.now(), startT = lastT;
+
+    function loop(now) {
+      frames++;
+      if (now - lastT >= 500) {
+        const fps = Math.round((frames * 1000) / (now - lastT));
+        elFps.textContent = fps;
+        elFps.className = fps < 20 ? 'val low' : 'val';
+        elFt.textContent = ((now - lastT) / frames).toFixed(1);
+        frames = 0;
+        lastT = now;
+      }
+
+      gl.uniform2f(uRes, canvas.width, canvas.height);
+      gl.uniform1f(uTime, (now - startT) * 0.001);
+      gl.uniform2f(uRot, rx, ry);
+      gl.uniform1f(uZoom, zoom);
+      gl.uniform1i(uSteps, steps);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
 </body>
 </html>
