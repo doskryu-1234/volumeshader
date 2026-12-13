@@ -27,7 +27,7 @@
         <option value="4">LVL 5: OVERKILL (1024 Steps / 3x3 SSAA)</option>
       </select>
     </div>
-    <div class="hint">[LMB] ORBIT | [WHEEL] ZOOM | made by YSJ</div>
+    <div class="hint">[LMB] ORBIT | [WHEEL] ZOOM | Developed by YSJ</div>
   </div>
   <canvas id="c"></canvas>
   <script id="vs" type="x-shader/x-vertex">attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}</script>
@@ -102,7 +102,7 @@
     }
     window.onload=()=>{
       setTimeout(()=>{
-        alert("[ SYSTEM NOTICE ]\n\nvolumeshader는 GPU의 연산 성능과 한계를 테스트하기 위함입니다.\n실행 시 그래픽카드 부하 및 발열이 급격히 상승할 수 있습니다.\n* 고단계 설정 시 브라우저 응답 없음(TDR) 주의\n\nmade by YSJ");
+        alert("[ TEST BUILD ]\n\nvolumeshader는 GPU의 연산 성능과 한계를 테스트하기 위함입니다.\n실행 시 그래픽카드 부하 및 발열이 급격히 상승할 수 있습니다.\n* 고단계 설정시 Throttling 주의💅🏿\n\Developed by YSJ");
         lt=st=performance.now();
         requestAnimationFrame(loop);
       },50);
