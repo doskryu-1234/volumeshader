@@ -11,6 +11,8 @@
     .row{margin-bottom:4px}.row:last-child{margin-bottom:0}.val{color:#fff;font-weight:bold}.low{color:#f33}
     select{background:#111;color:#fff;border:1px solid #555;font-family:monospace;font-size:11px;padding:3px 4px;margin-top:4px;width:100%}
     .hint{color:#777;font-size:11px;margin-top:6px}
+    .hint a{color:#aaa;text-decoration:underline}
+    .hint a:hover{color:#fff}
   </style>
 </head>
 <body>
@@ -27,7 +29,7 @@
         <option value="4">LVL 5: OVERKILL (1024 Steps / 3x3 SSAA)</option>
       </select>
     </div>
-    <div class="hint">[LMB] ORBIT | [WHEEL] ZOOM | Developed by YSJ</div>
+    <div class="hint">[LMB] ORBIT | [WHEEL] ZOOM | Developed by YSJ (<a href="https://github.com/doskryu-1234/volumeshader" target="_blank" rel="noopener noreferrer">GitHub</a>)</div>
   </div>
   <canvas id="c"></canvas>
   <script id="vs" type="x-shader/x-vertex">attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}</script>
@@ -102,7 +104,7 @@
     }
     window.onload=()=>{
       setTimeout(()=>{
-        alert("[ TEST BUILD ]\n\nvolumeshader는 GPU의 연산 성능과 한계를 테스트하기 위함입니다.\n실행 시 그래픽카드 부하 및 발열이 급격히 상승할 수 있습니다.\n* 고단계 설정시 Throttling 주의💅🏿\n\Developed by YSJ");
+        alert("[ TEST BUILD ]\n\nvolumeshader는 GPU의 연산 성능과 한계를 테스트하기 위함입니다.\n실행 시 그래픽카드 부하 및 발열이 급격히 상승할 수 있습니다.\n* 고단계 설정시 Throttling 주의💅🏿\n\nDeveloped by YSJ");
         lt=st=performance.now();
         requestAnimationFrame(loop);
       },50);
